@@ -7,5 +7,8 @@ coverage/
 !.env.example
 graphify-out/
 .archify/
+.agents/skills/*
+!.agents/skills/hamkara-api-security/
+!.agents/skills/senior-git-flow/
 .claude/settings.local.json
 *.log
