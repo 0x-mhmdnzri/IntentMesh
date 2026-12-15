@@ -70,6 +70,22 @@ async function signedOrder(key: Hex, o: Partial<OrderData>, scheme: 'eip712' | '
 const balance = (token: Hex, owner: Hex) =>
   stack.publicClient.readContract({ address: token, abi: testToken.abi, functionName: 'balanceOf', args: [owner] });
 
+it('serves Swagger UI and the public order and health contracts', async () => {
+  await http().get('/docs').expect(200).expect(/swagger-ui/);
+  await http().get('/docs/swagger-ui-bundle.js').expect(200);
+  const { body } = await http().get('/docs-json').expect(200);
+  const orders = body.paths['/api/v1/orders'];
+  const input = orders.post.requestBody.content['application/json'].schema;
+  expect(input.properties.sellAmount.type).toBe('string');
+  expect(input.properties.feeAmount.default).toBe('0');
+  expect(input.required).not.toContain('feeAmount');
+  expect(orders.post.responses).toMatchObject({ 200: {}, 201: {}, 429: {}, 500: {} });
+  expect(orders.get.parameters.map((p: { name: string }) => p.name).sort()).toEqual(['cursor', 'limit', 'owner', 'status']);
+  expect(body.paths['/api/v1/orders/{uid}'].get.parameters[0]).toMatchObject({ name: 'uid', in: 'path', required: true });
+  expect(body.paths['/api/v1/orders/{uid}/cancel'].post.responses[409]).toBeDefined();
+  expect(body.paths['/health'].get.responses[503]).toBeDefined();
+});
+
 describe('phase 0: signed order to on-chain settlement', () => {
   it('uses the same EIP-712 domain as the deployed GPv2Settlement', async () => {
     const onchain = await stack.publicClient.readContract({ address: stack.settlement, abi: settlementAbi, functionName: 'domainSeparator' });

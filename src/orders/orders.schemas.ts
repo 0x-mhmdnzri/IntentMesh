@@ -7,6 +7,7 @@ const MAX_UINT256 = 2n ** 256n - 1n;
 const address = z
   .string()
   .refine((a) => isAddress(a, { strict: false }), 'must be a 20-byte hex address')
+  .meta({ pattern: '^0x[0-9a-fA-F]{40}$', example: '0x1111111111111111111111111111111111111111' })
   .transform((a) => getAddress(a) as Address);
 
 /** uint256 travels as a decimal string: JSON numbers lose precision above 2^53. */
@@ -27,18 +28,18 @@ export const createOrderSchema = z.strictObject({
   receiver: address.default(zeroAddress),
   sellAmount: uint256.refine((v) => v > 0n, 'must be positive'),
   buyAmount: uint256.refine((v) => v > 0n, 'must be positive'),
-  validTo: z.number().int().min(0).max(2 ** 32 - 1),
+  validTo: z.number().int().min(0).max(2 ** 32 - 1).describe('Expiration time in Unix seconds'),
   appData: hex(/^0x[0-9a-fA-F]{64}$/, 'must be a 32-byte hex value'),
-  feeAmount: uint256.default(0n),
+  feeAmount: uint256.prefault('0'),
   kind: z.enum(['sell', 'buy']),
   partiallyFillable: z.boolean(),
   // shortcut: Balancer Vault balances ('external'/'internal') are not supported until a Vault is chosen per chain.
   sellTokenBalance: z.literal('erc20').default('erc20'),
   buyTokenBalance: z.literal('erc20').default('erc20'),
-  signingScheme: z.enum(SIGNING_SCHEMES),
+  signingScheme: z.enum(SIGNING_SCHEMES).describe('Use eip712, ethsign or eip1271. Presign is unsupported.'),
   signature: hex(/^0x([0-9a-fA-F]{2}){1,2048}$/, 'must be hex, at most 2048 bytes'),
   /** Required for eip1271 (the contract wallet); optional cross-check for ECDSA schemes. */
-  from: address.optional(),
+  from: address.optional().describe('Required for eip1271. Optional signer check for ECDSA.'),
 });
 export type CreateOrderInput = z.output<typeof createOrderSchema>;
 

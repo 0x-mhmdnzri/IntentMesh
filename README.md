@@ -53,6 +53,9 @@ No Docker is needed.
 
 ## API conventions
 
+With the API running, open [Swagger UI](http://localhost:3000/docs) or download the
+[OpenAPI document](http://localhost:3000/docs-json). Replace 3000 with your configured `PORT`.
+
 - Every uint256 is a **decimal string** in JSON. Never send a JSON number for an amount.
 - Errors are returned as `{ code, message, correlationId }`. The codes are `VALIDATION_ERROR`, `INVALID_SIGNATURE`,
   `UNSUPPORTED_SIGNING_SCHEME`, `ORDER_EXPIRED`, `INSUFFICIENT_BALANCE`, `INSUFFICIENT_ALLOWANCE`, `ORDER_NOT_FOUND`,
