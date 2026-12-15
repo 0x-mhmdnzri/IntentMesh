@@ -1,6 +1,6 @@
 import { getAddress, isAddress, zeroAddress, type Address, type Hex } from 'viem';
 import { z } from 'zod';
-import { SIGNING_SCHEMES } from './order.js';
+import { ORDER_STATUSES, SIGNING_SCHEMES } from '../domain/order.js';
 
 const MAX_UINT256 = 2n ** 256n - 1n;
 
@@ -48,8 +48,6 @@ export const cancelOrderSchema = z.strictObject({
   signature: hex(/^0x[0-9a-fA-F]{130}$/, 'must be a 65-byte ECDSA signature'),
 });
 export type CancelOrderInput = z.output<typeof cancelOrderSchema>;
-
-export const ORDER_STATUSES = ['open', 'partially_filled', 'fulfilled', 'cancelled', 'expired'] as const;
 
 export const listOrdersSchema = z.strictObject({
   owner: address.optional(),

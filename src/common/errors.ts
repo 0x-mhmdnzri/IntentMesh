@@ -1,26 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { Catch, HttpException, Logger, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import { ApplicationError, type ErrorCode } from './application-error.js';
 
-export type ErrorCode =
-  | 'VALIDATION_ERROR'
-  | 'INVALID_SIGNATURE'
-  | 'UNSUPPORTED_SIGNING_SCHEME'
-  | 'ORDER_EXPIRED'
-  | 'INSUFFICIENT_BALANCE'
-  | 'INSUFFICIENT_ALLOWANCE'
-  | 'ORDER_NOT_FOUND'
-  | 'ORDER_NOT_CANCELLABLE'
-  | 'RPC_UNAVAILABLE'
-  | 'RATE_LIMITED'
-  | 'NOT_FOUND'
-  | 'INTERNAL_ERROR';
-
-export class ApiError extends Error {
-  constructor(readonly code: ErrorCode, readonly status: number, message: string) {
-    super(message);
-  }
-}
+const httpStatus: Record<ErrorCode, number> = {
+  VALIDATION_ERROR: 400,
+  INVALID_SIGNATURE: 400,
+  UNSUPPORTED_SIGNING_SCHEME: 400,
+  ORDER_EXPIRED: 400,
+  INSUFFICIENT_BALANCE: 400,
+  INSUFFICIENT_ALLOWANCE: 400,
+  ORDER_NOT_FOUND: 404,
+  ORDER_NOT_CANCELLABLE: 409,
+  RPC_UNAVAILABLE: 503,
+  RATE_LIMITED: 429,
+  NOT_FOUND: 404,
+  INTERNAL_ERROR: 500,
+};
 
 const CORRELATION_HEADER = 'x-correlation-id';
 
@@ -43,8 +39,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
     let body: { code: ErrorCode; message: string; details?: unknown };
     let status: number;
 
-    if (error instanceof ApiError) {
-      status = error.status;
+    if (error instanceof ApplicationError) {
+      status = httpStatus[error.code];
       body = { code: error.code, message: error.message };
     } else if (error instanceof HttpException) {
       status = error.getStatus();

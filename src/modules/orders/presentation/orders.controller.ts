@@ -12,9 +12,9 @@ import {
 import type { Response } from 'express';
 import type { Hex } from 'viem';
 import { z } from 'zod';
-import { apiError } from '../common/api-docs.js';
+import { apiError } from '../../../common/api-docs.js';
+import { ORDER_STATUSES } from '../domain/order.js';
 import {
-  ORDER_STATUSES,
   cancelOrderSchema,
   createOrderSchema,
   listOrdersSchema,
@@ -23,7 +23,9 @@ import {
   type CreateOrderInput,
   type ListOrdersInput,
 } from './orders.schemas.js';
-import { OrdersService, toOrderDto } from './orders.service.js';
+import { CreateOrder } from '../application/create-order.js';
+import { CancelOrder } from '../application/cancel-order.js';
+import { OrderQueries } from '../application/ports.js';
 
 const uidResponse = z.object({ uid: z.string().describe('56-byte hex order UID') });
 const amount = z.string().regex(/^[0-9]+$/);
@@ -53,7 +55,11 @@ const orderResponse = uidResponse.extend({
 @ApiBadRequestResponse({ description: 'Invalid order, signature or parameters', standardSchema: apiError })
 @Controller('api/v1/orders')
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly createOrder: CreateOrder,
+    private readonly cancelOrder: CancelOrder,
+    private readonly queries: OrderQueries,
+  ) {}
 
   /** 201 for a new order, 200 when the same signed order was already accepted. */
   @Post()
@@ -62,7 +68,7 @@ export class OrdersController {
   @ApiOkResponse({ description: 'Order already accepted', standardSchema: uidResponse })
   @ApiServiceUnavailableResponse({ description: 'Chain unavailable', standardSchema: apiError })
   async create(@Body({ schema: createOrderSchema }) body: CreateOrderInput, @Res({ passthrough: true }) res: Response) {
-    const { uid, created } = await this.orders.create(body);
+    const { uid, created } = await this.createOrder.execute(body);
     res.status(created ? 201 : 200);
     return { uid };
   }
@@ -71,8 +77,7 @@ export class OrdersController {
   @ApiOperation({ summary: 'List orders, newest first', description: 'Pass nextCursor as cursor to get the next page.' })
   @ApiOkResponse({ standardSchema: z.object({ orders: z.array(orderResponse), nextCursor: z.string().nullable() }) })
   async list(@Query({ schema: listOrdersSchema }) query: ListOrdersInput) {
-    const { orders, nextCursor } = await this.orders.list(query);
-    return { orders: orders.map(toOrderDto), nextCursor };
+    return this.queries.list(query);
   }
 
   @Get(':uid')
@@ -80,7 +85,7 @@ export class OrdersController {
   @ApiOkResponse({ standardSchema: orderResponse })
   @ApiNotFoundResponse({ description: 'Order not found', standardSchema: apiError })
   async get(@Param('uid', { schema: orderUidSchema }) uid: Hex) {
-    return toOrderDto(await this.orders.get(uid));
+    return this.queries.get(uid);
   }
 
   @Post(':uid/cancel')
@@ -90,6 +95,6 @@ export class OrdersController {
   @ApiConflictResponse({ description: 'Order cannot be cancelled', standardSchema: apiError })
   @HttpCode(200)
   async cancel(@Param('uid', { schema: orderUidSchema }) uid: Hex, @Body({ schema: cancelOrderSchema }) body: CancelOrderInput) {
-    return toOrderDto(await this.orders.cancel(uid, body));
+    return this.cancelOrder.execute(uid, body);
   }
 }

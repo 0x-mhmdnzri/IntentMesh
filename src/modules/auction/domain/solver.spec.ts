@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { concat, getAddress, type Address } from 'viem';
 import { describe, expect, it } from 'vitest';
-import { gpv2Domain, hashOrder, orderUid, type OrderData } from '../orders/order.js';
+import { gpv2Domain, hashOrder, orderUid, type OrderData } from '../../orders/domain/order.js';
 import { solve, type SolvableOrder } from './solver.js';
 
 const lib = '@cowprotocol/contracts/lib/commonjs/';

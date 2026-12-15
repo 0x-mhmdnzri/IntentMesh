@@ -72,11 +72,16 @@ With the API running, open [Swagger UI](http://localhost:3000/docs) or download 
 
 ```text
 src/
-  orders/       order domain (EIP-712, UID, flags), schemas, service, controller
-  auction/      solver (pure) + auction service (snapshot → solve → simulate → submit)
-  indexer/      checkpointed settlement-event projection
-  chain/        viem adapter and ABI fragments
-  persistence/  pg pool, transactions, migrations
+  bootstrap/    NestJS API and worker composition, Swagger, polling loop
+  modules/
+    orders/     signing and funding rules, create/cancel commands, read queries, HTTP
+    auction/    pinned snapshot, eligibility checks and pure solver
+    settlement/ simulation, submission, receipt reconciliation and journal
+    indexer/    chain events, atomic projection and checkpoint
+    health/     database and chain health endpoint
+  common/       application errors, HTTP error mapping and API schemas
+  chain/        shared viem client and ABI fragments
+  persistence/  pool, transactions, chain lease, order row and migrations
   main.ts  worker.ts  migrate.ts
 test/           e2e suite and local stack (anvil + embedded Postgres)
 ```

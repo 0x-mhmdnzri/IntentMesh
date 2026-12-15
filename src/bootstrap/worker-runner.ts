@@ -1,12 +1,9 @@
 import { Inject, Injectable, Logger, type BeforeApplicationShutdown } from '@nestjs/common';
-import type { PoolClient } from 'pg';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { AuctionService } from './auction/auction.service.js';
-import { CONFIG, type Config } from './config.js';
-import { IndexerService } from './indexer/indexer.service.js';
-import { DB, type Db } from './persistence/database.js';
-
-const LOCK_NAMESPACE = 7400002;
+import { AuctionService } from '../modules/auction/application/auction.service.js';
+import { CONFIG, type Config } from '../config.js';
+import { IndexerService } from '../modules/indexer/application/indexer.service.js';
+import { ChainLease } from '../persistence/chain-lease.js';
 
 /**
  * Poll loop. A session-level Postgres advisory lock per chain makes one worker the auction owner; others wait,
@@ -15,13 +12,12 @@ const LOCK_NAMESPACE = 7400002;
 @Injectable()
 export class WorkerRunner implements BeforeApplicationShutdown {
   private readonly logger = new Logger(WorkerRunner.name);
-  private lock?: PoolClient;
   private stopped = false;
   private loop?: Promise<void>;
 
   constructor(
     @Inject(CONFIG) private readonly config: Config,
-    @Inject(DB) private readonly db: Db,
+    private readonly lease: ChainLease,
     private readonly indexer: IndexerService,
     private readonly auction: AuctionService,
   ) {}
@@ -34,7 +30,7 @@ export class WorkerRunner implements BeforeApplicationShutdown {
   private async run() {
     while (!this.stopped) {
       try {
-        if (await this.ownsChain()) {
+        if (await this.lease.acquire()) {
           while (!this.stopped && (await this.indexer.runOnce()) !== null);
           if (!this.stopped) await this.auction.runOnce();
         }
@@ -45,26 +41,9 @@ export class WorkerRunner implements BeforeApplicationShutdown {
     }
   }
 
-  private async ownsChain(): Promise<boolean> {
-    if (this.lock) return true;
-    const client = await this.db.connect();
-    const { rows } = await client.query<{ ok: boolean }>('select pg_try_advisory_lock($1, $2) as ok', [LOCK_NAMESPACE, this.config.CHAIN_ID]);
-    if (!rows[0].ok) {
-      client.release();
-      return false;
-    }
-    client.on('error', () => {
-      this.logger.error('lost the auction lock connection; standing down');
-      this.lock = undefined;
-    });
-    this.logger.log(`acquired auction ownership for chain ${this.config.CHAIN_ID}`);
-    this.lock = client;
-    return true;
-  }
-
   async beforeApplicationShutdown() {
     this.stopped = true;
     await this.loop;
-    this.lock?.release(true); // destroying the session frees the advisory lock
+    this.lease.release();
   }
 }

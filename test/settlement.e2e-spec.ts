@@ -6,13 +6,14 @@ import request from 'supertest';
 import { hashDomain, zeroAddress, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AuctionService } from '../src/auction/auction.service.js';
+import { AuctionService } from '../src/modules/auction/application/auction.service.js';
 import { settlementAbi } from '../src/chain/abi.js';
 import { loadConfig, type Config } from '../src/config.js';
-import { IndexerService } from '../src/indexer/indexer.service.js';
-import { ApiModule, configureApi, WorkerModule } from '../src/modules.js';
-import { WorkerRunner } from '../src/worker-runner.js';
-import { cancellationsDigest, gpv2Domain, hashOrder, ORDER_TYPES, orderUid, type OrderData } from '../src/orders/order.js';
+import { IndexerService } from '../src/modules/indexer/application/indexer.service.js';
+import { ApiModule, configureApi } from '../src/bootstrap/api.module.js';
+import { WorkerModule } from '../src/bootstrap/worker.module.js';
+import { ChainLease } from '../src/persistence/chain-lease.js';
+import { cancellationsDigest, gpv2Domain, hashOrder, ORDER_TYPES, orderUid, type OrderData } from '../src/modules/orders/domain/order.js';
 import { fund, KEYS, startStack, testToken, type Stack } from './support/stack.js';
 
 let stack: Stack;
@@ -184,7 +185,7 @@ describe('phase 0: signed order to on-chain settlement', () => {
   });
 
   it('lets exactly one worker own the auction for a chain, and hands over on shutdown', async () => {
-    const owns = (w: INestApplicationContext) => (w.get(WorkerRunner) as unknown as { ownsChain(): Promise<boolean> }).ownsChain();
+    const owns = (w: INestApplicationContext) => w.get(ChainLease).acquire();
     const first = await startWorker();
     const second = await startWorker();
     expect(await owns(first)).toBe(true);

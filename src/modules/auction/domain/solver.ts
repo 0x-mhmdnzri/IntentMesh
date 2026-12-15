@@ -1,33 +1,12 @@
 import { concat, type Address, type Hex } from 'viem';
-import { tradeFlags, type OrderData, type SigningScheme } from '../orders/order.js';
+import type { EncodedTrade, Solution } from '../../settlement/domain/solution.js';
+import { tradeFlags, type OrderData, type SigningScheme } from '../../orders/domain/order.js';
 
 export interface SolvableOrder extends OrderData {
   uid: Hex;
   owner: Address;
   signingScheme: SigningScheme;
   signature: Hex;
-}
-
-/** One element of GPv2Settlement.settle's `trades` argument. */
-export interface EncodedTrade {
-  sellTokenIndex: bigint;
-  buyTokenIndex: bigint;
-  receiver: Address;
-  sellAmount: bigint;
-  buyAmount: bigint;
-  validTo: number;
-  appData: Hex;
-  feeAmount: bigint;
-  flags: bigint;
-  executedAmount: bigint;
-  signature: Hex;
-}
-
-export interface Solution {
-  tokens: Address[];
-  clearingPrices: bigint[];
-  trades: EncodedTrade[];
-  orderUids: Hex[];
 }
 
 /**

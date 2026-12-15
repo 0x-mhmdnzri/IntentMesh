@@ -27,6 +27,22 @@ export interface OrderData {
   buyTokenBalance: 'erc20';
 }
 
+export const ORDER_STATUSES = ['open', 'partially_filled', 'fulfilled', 'cancelled', 'expired'] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export interface Funds {
+  balance: bigint;
+  allowance: bigint;
+}
+
+/** Intake and the auction both reserve the full sell amount plus the signed fee. */
+export function fundingIssue(order: OrderData, funds: Funds) {
+  const required = order.sellAmount + order.feeAmount;
+  if (funds.allowance < required) return { code: 'INSUFFICIENT_ALLOWANCE', required } as const;
+  if (funds.balance < required) return { code: 'INSUFFICIENT_BALANCE', required } as const;
+  return null;
+}
+
 export type OrderKind = 'sell' | 'buy';
 export const SIGNING_SCHEMES = ['eip712', 'ethsign', 'eip1271', 'presign'] as const;
 export type SigningScheme = (typeof SIGNING_SCHEMES)[number];

@@ -1,12 +1,14 @@
 import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
 import { createPublicClient, defineChain, http, type Address, type Chain, type Hex, type PublicClient } from 'viem';
 import { CONFIG, type Config } from '../config.js';
-import { gpv2Domain } from '../orders/order.js';
+import type { AuctionChain } from '../modules/auction/application/ports.js';
+import type { OrderChain } from '../modules/orders/application/ports.js';
+import { gpv2Domain } from '../modules/orders/domain/order.js';
 import { EIP1271_MAGIC, eip1271Abi, erc20Abi, settlementAbi } from './abi.js';
 
 /** Adapter over the JSON-RPC node; every read that drives a decision is pinned to a block. */
 @Injectable()
-export class ChainService implements OnModuleInit {
+export class ChainService implements OnModuleInit, AuctionChain, OrderChain {
   readonly client: PublicClient;
   /** The configured chain, so wallet clients send with the right chainId (EIP-155). */
   readonly evmChain: Chain;
@@ -31,6 +33,15 @@ export class ChainService implements OnModuleInit {
     const chainId = await this.client.getChainId();
     if (chainId !== this.config.CHAIN_ID) throw new Error(`RPC chain id ${chainId} != CHAIN_ID ${this.config.CHAIN_ID}`);
     this.vaultRelayer = await this.client.readContract({ address: this.settlement, abi: settlementAbi, functionName: 'vaultRelayer' });
+  }
+
+  async latestBlock() {
+    const { number, hash } = await this.client.getBlock();
+    return { number, hash };
+  }
+
+  blockNumber() {
+    return this.client.getBlockNumber();
   }
 
   /** Balance and allowance to the vault relayer, the contract that pulls sell tokens during settle. */
