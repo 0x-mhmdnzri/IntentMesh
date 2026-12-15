@@ -24,7 +24,20 @@ Requires Node ≥ 22.12, PostgreSQL ≥ 14 and an RPC node for a chain where GPv
 
 ```bash
 npm ci
-cp .env.example .env      # fill it in, then export the variables
+cp .env.example .env      # once, if .env does not exist
+npm run start:dev         # watch mode, Swagger at http://localhost:3000/docs
+```
+
+With the sample connection settings and an empty solver key, `start:dev` starts temporary PostgreSQL
+and Anvil (chain 31337), migrates the database and deploys GPv2. Stopping the watcher discards local data.
+To keep PostgreSQL data between development sessions, set `DATABASE_URL` in `.env` to an existing
+database, run `npm run build` and `npm run migrate` before `npm run start:dev`. With sample chain
+settings, Anvil still resets on exit while database records persist.
+For a persistent deployment, set `DATABASE_URL`, `RPC_URL`, `CHAIN_ID` and `SETTLEMENT_ADDRESS`
+in `.env`. The API, worker and migration CLI load it automatically. Shell variables take precedence.
+Only the worker requires `SOLVER_PRIVATE_KEY`.
+
+```bash
 npm run build
 npm run migrate           # forward-only SQL migrations
 npm run start:prod        # HTTP API (stateless, scale freely)

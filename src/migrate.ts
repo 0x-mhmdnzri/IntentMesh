@@ -1,3 +1,4 @@
+import './environment.js';
 import pg from 'pg';
 import { runMigrations } from './persistence/migrations.js';
 

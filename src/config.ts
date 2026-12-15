@@ -1,3 +1,4 @@
+import './environment.js';
 import { getAddress, isAddress, type Address, type Hex } from 'viem';
 import { z } from 'zod';
 
@@ -8,7 +9,10 @@ const schema = z.object({
   CHAIN_ID: z.coerce.number().int().positive(),
   SETTLEMENT_ADDRESS: z.string().refine(isAddress, 'must be an address').transform((a) => getAddress(a) as Address),
   /** Worker only: the allow-listed solver account that submits settle(). */
-  SOLVER_PRIVATE_KEY: z.string().regex(/^0x[0-9a-fA-F]{64}$/).transform((k) => k as Hex).optional(),
+  SOLVER_PRIVATE_KEY: z.preprocess(
+    (key) => key === '' ? undefined : key,
+    z.string().regex(/^0x[0-9a-fA-F]{64}$/).transform((k) => k as Hex).optional(),
+  ),
   /** Blocks behind head before logs are indexed; indexed fills are treated as final. */
   CONFIRMATIONS: z.coerce.number().int().min(0).default(2),
   /** First block the indexer reads when it has no checkpoint (the settlement deployment block). */

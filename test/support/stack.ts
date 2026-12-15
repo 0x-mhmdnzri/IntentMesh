@@ -101,11 +101,6 @@ export interface Stack {
 
 /** Local anvil + embedded Postgres with the unmodified GPv2 contracts from @cowprotocol/contracts deployed. */
 export async function startStack(): Promise<Stack> {
-  const chainId = 31337;
-  const anvilPort = await freePort();
-  const rpcUrl = `http://127.0.0.1:${anvilPort}`;
-  const anvil: ChildProcess = spawn(anvilBinary(), ['--port', String(anvilPort), '--chain-id', String(chainId), '--silent'], { stdio: 'ignore' });
-
   const dbDir = mkdtempSync(join(tmpdir(), 'intentmesh-pg-'));
   const dbPort = await freePort();
   const postgres = new EmbeddedPostgres({ databaseDir: dbDir, port: dbPort, user: 'postgres', password: 'postgres', persistent: false, onLog: () => {} });
@@ -117,6 +112,34 @@ export async function startStack(): Promise<Stack> {
   await runMigrations(pool);
   await pool.end();
 
+  const chain = await startLocalChain();
+  return {
+    ...chain,
+    databaseUrl,
+    async stop() {
+      await chain.stop();
+      await postgres.stop();
+      rmSync(dbDir, { recursive: true, force: true });
+    },
+  };
+}
+
+export async function startLocalChain(): Promise<Omit<Stack, 'databaseUrl'>> {
+  const chainId = 31337;
+  const anvilPort = await freePort();
+  const rpcUrl = `http://127.0.0.1:${anvilPort}`;
+  const anvil: ChildProcess = spawn(anvilBinary(), ['--port', String(anvilPort), '--chain-id', String(chainId), '--silent'], { stdio: 'ignore' });
+
+  try {
+    const deployment = await deployContracts(chainId, rpcUrl);
+    return { ...deployment, async stop() { anvil.kill(); } };
+  } catch (error) {
+    anvil.kill();
+    throw error;
+  }
+}
+
+async function deployContracts(chainId: number, rpcUrl: string) {
   const chain = defineChain({ id: chainId, name: 'anvil', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: { default: { http: [rpcUrl] } } });
   const publicClient = createPublicClient({ chain, transport: http(rpcUrl) });
   for (let i = 0; ; i++) {
@@ -152,14 +175,7 @@ export async function startStack(): Promise<Stack> {
   const tokenBytecode = compileTestToken();
   const tokens = { X: await deploy(testToken.abi, tokenBytecode), Y: await deploy(testToken.abi, tokenBytecode) };
 
-  return {
-    rpcUrl, databaseUrl, chainId, settlement, vaultRelayer, tokens, publicClient, wallet,
-    async stop() {
-      anvil.kill();
-      await postgres.stop();
-      rmSync(dbDir, { recursive: true, force: true });
-    },
-  };
+  return { rpcUrl, chainId, settlement, vaultRelayer, tokens, publicClient, wallet };
 }
 
 /** Mint `amount` of `token` to the key's account and approve the vault relayer for `approve` (default: amount). */
